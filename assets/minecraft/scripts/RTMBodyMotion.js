@@ -1,5 +1,5 @@
 //=============================================================================
-// RTM 車輛搖晃 JS 模組 v1.1 / RTM車両動揺JSモジュール v1.1 / RTM VEHICLE BODY-MOTION JS MODULE v1.1
+// RTM 車輛搖晃 JS 模組 v1.1.1 / RTM車両動揺JSモジュール v1.1.1 / RTM VEHICLE BODY-MOTION JS MODULE v1.1.1
 //=============================================================================
 // 製作：C-TREC & 月島重工 / 制作：C-TREC & 月島重工 / Made by C-TREC & 月島重工
 // 授權：可自由使用、修改與再發布；使用時須在列車的 readme 中標明「使用了 C-TREC & 月島重工 製作的晃動 JS」。詳見 ライセンス_License.txt。 /
@@ -1412,7 +1412,10 @@ function motionApplyPose(entity, partialTick) {
 var motionRollsignDisabled = false;
 
 function motionRenderRollsigns(entity, pass) {
-	if (pass != 0 || motionRollsignDisabled) return;   // 一般 Pass 每幀必定執行，只在這裡畫一次 / 通常Passは毎フレーム必ず実行されるため、ここで1回だけ描きます / The normal pass always runs, so draw once there.
+	// 只在一般 Pass 畫。RTM 每個材質各呼叫一次 render()（mat1、mat2…），行先會在相同位置重畫幾次，畫面不變。 /
+	// 通常Passでのみ描きます。RTMは材質ごとにrender()を呼ぶため（mat1、mat2…）、行先は同じ位置に数回描かれますが見た目は同じです。 /
+	// Draw only in the normal pass. RTM calls render() once per material (mat1, mat2, ...), so the rollsigns are redrawn in place a few times with no visible change.
+	if (pass != 0 || motionRollsignDisabled) return;
 	try {
 		motionDrawRollsigns(entity);
 	} catch (e) {
@@ -1430,11 +1433,12 @@ function motionDrawRollsigns(entity) {
 	var GLH = Packages.jp.ngt.ngtlib.renderer.GLHelper;
 	var tess = Packages.jp.ngt.ngtlib.renderer.NGTTessellator.instance;
 	// 一般 Pass 可能只讓不透明像素通過；畫行先時改回 RTM 畫行先時的 alpha 判定，畫完還原。 / 通常Passは不透明ピクセルのみ通す場合があるため、行先を描く間だけRTMの行先描画時のalpha判定に戻し、描画後に復元します。 / The normal pass may pass only opaque pixels, so use RTM's rollsign alpha test while drawing and restore it afterwards.
-	var alphaFunc = 0, alphaRef = 0.0;
+	var alphaFunc = 0, alphaRef = 0.0, light = null;
 	if (legacy) {
 		alphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
 		alphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
 		GL11.glAlphaFunc(GL11.GL_GREATER, 0.1);
+		light = motionSaveLightmap();
 	}
 	try {
 		for (var s = 0; s < sets.length; ++s) {
@@ -1473,8 +1477,39 @@ function motionDrawRollsigns(entity) {
 		}
 	} finally {
 		RTMBodyMotionAdapter.restoreAfterRollsign();
-		if (legacy) GL11.glAlphaFunc(alphaFunc, alphaRef);
+		if (legacy) {
+			GL11.glAlphaFunc(alphaFunc, alphaRef);
+			motionRestoreLightmap(light);
+		}
 	}
+}
+
+// 行先自發光時會把光照貼圖座標設成最亮，而 RTM 的 GLHelper.enableLighting() 只重新開啟光照、不會還原亮度；
+// 不還原的話，同一幀之後描畫的材質（例如零件貼圖的冷氣、床下設備）都會變成全亮。 /
+// 行先の自発光でライトマップ座標を最大にしますが、RTMのGLHelper.enableLighting()は照明を戻すだけで明るさは戻しません。
+// 戻さないと、同じフレームで後から描く材質（部品テクスチャの冷房装置や床下機器など）がすべて全灯状態になります。 /
+// The self-lit rollsign sets the lightmap coordinates to full bright, and RTM's GLHelper.enableLighting() only re-enables lighting without restoring them;
+// left as is, materials drawn later in the same frame (e.g. roof units and underfloor equipment on the parts texture) would render full bright.
+function motionSaveLightmap() {
+	try {
+		var GL13 = Packages.org.lwjgl.opengl.GL13;
+		var buf = Packages.org.lwjgl.BufferUtils.createFloatBuffer(16);
+		var active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GL13.glActiveTexture(GL13.GL_TEXTURE1);           // Minecraft 的光照貼圖單元 / Minecraftのライトマップユニット / Minecraft's lightmap texture unit.
+		GL11.glGetFloat(GL11.GL_CURRENT_TEXTURE_COORDS, buf);
+		GL13.glActiveTexture(active);
+		return { u: buf.get(0), v: buf.get(1) };
+	} catch (e) {
+		return null;
+	}
+}
+
+function motionRestoreLightmap(light) {
+	if (light == null) return;
+	try {
+		var GL13 = Packages.org.lwjgl.opengl.GL13;
+		GL13.glMultiTexCoord2f(GL13.GL_TEXTURE1, light.u, light.v);
+	} catch (e) {}
 }
 
 //=============================================================================
@@ -1536,7 +1571,7 @@ var MotionModules = {
 //=============================================================================
 var RTMBodyMotion = {
 	// 模組版本 / モジュールのバージョン / Module version.
-	version: "1.1",
+	version: "1.1.1",
 	// 在 glPushMatrix() 之後、描畫車體零件之前呼叫；轉向架由 RTM 另外描畫，不受影響。 / glPushMatrix()の後、車体部品を描画する前に呼びます。台車はRTMが別に描画するため影響しません。 / Call after glPushMatrix() and before rendering body parts; bogies are rendered separately by RTM and are unaffected.
 	applyPose: function (entity, partialTick) { motionApplyPose(entity, partialTick); },
 	// 在 applyPose 之後、glPopMatrix() 之前呼叫：由模組在晃動姿態裡畫車輛 JSON 的行先（rollsigns，RTMU 另含種別幕），並讓 RTM 不再畫原本不晃的那份。 /

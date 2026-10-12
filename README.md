@@ -1,4 +1,4 @@
-# RTMBodyMotion v1.1
+# RTMBodyMotion v1.1.1
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.12.2-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.12.2--14.23.5.2855-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-2.4.24-007ec6)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.7.10-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.7.10-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-KaizPatchX-007ec6)<br>
@@ -61,7 +61,7 @@ RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-mot
 
 可自由使用、修改與再發布（包含放入自己的列車包）。使用本模組（含修改版）的列車，須在該列車的 readme 標明：
 
-> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1）
+> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1.1）
 
 全文見 [`ライセンス_License.txt`](ライセンス_License.txt)。
 
@@ -116,7 +116,7 @@ RealTrainModの車両の車体描画にサスペンションの揺れを加え�
 
 自由に使用・改変・再配布できます（自作の車両パックへの同梱を含む）。本モジュール（改変版を含む）を使用する車両は、readmeに次のように明記してください。
 
-> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1）を使用
+> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1.1）を使用
 
 全文は [`ライセンス_License.txt`](ライセンス_License.txt) を参照してください。
 
@@ -171,6 +171,6 @@ Download: [latest release](https://github.com/C-TREC/RTMBodyMotionPreviewer/rele
 
 Free to use, modify and redistribute, including bundling with your own vehicle pack. Any vehicle that uses this module (including modified versions) must state in its readme:
 
-> Body motion: uses the body-motion JS (RTMBodyMotion v1.1) made by C-TREC & 月島重工
+> Body motion: uses the body-motion JS (RTMBodyMotion v1.1.1) made by C-TREC & 月島重工
 
 See [`ライセンス_License.txt`](ライセンス_License.txt) for the full text.
