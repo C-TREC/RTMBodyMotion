@@ -1,4 +1,4 @@
-# RTMBodyMotion v1.1.1
+# RTMBodyMotion v1.1.2
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.12.2-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.12.2--14.23.5.2855-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-2.4.24-007ec6)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.7.10-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.7.10-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-KaizPatchX-007ec6)<br>
@@ -46,6 +46,8 @@ RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-mot
 
 詳細步驟見 `導入説明_InstallationGuide.txt`。
 
+多個列車包都附了本模組時，v1.1.2 起會自動改用其中最新的版本（被載入的那份須為 v1.1.2 以後）。
+
 ### 晃動預覽器
 
 [**RTMBodyMotion Previewer**](https://github.com/C-TREC/RTMBodyMotionPreviewer)：不用進遊戲，就能預覽車體晃動並調校參數，省去反覆進遊戲確認的麻煩。
@@ -61,7 +63,7 @@ RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-mot
 
 可自由使用、修改與再發布（包含放入自己的列車包）。使用本模組（含修改版）的列車，須在該列車的 readme 標明：
 
-> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1.1）
+> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1.2）
 
 全文見 [`ライセンス_License.txt`](ライセンス_License.txt)。
 
@@ -101,6 +103,8 @@ RealTrainModの車両の車体描画にサスペンションの揺れを加え�
 
 詳しくは `導入説明_InstallationGuide.txt` を参照してください。
 
+複数の列車パックが本モジュールを同梱している場合、v1.1.2以降はその中で最新の版を自動で使います（読み込まれた側がv1.1.2以降である必要があります）。
+
 ### 動揺プレビューア
 
 [**RTMBodyMotion Previewer**](https://github.com/C-TREC/RTMBodyMotionPreviewer)：ゲームを起動せずに車体動揺をプレビューしてパラメータを調整できます。何度もゲームに入って確認する手間が省けます。
@@ -116,7 +120,7 @@ RealTrainModの車両の車体描画にサスペンションの揺れを加え�
 
 自由に使用・改変・再配布できます（自作の車両パックへの同梱を含む）。本モジュール（改変版を含む）を使用する車両は、readmeに次のように明記してください。
 
-> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1.1）を使用
+> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1.2）を使用
 
 全文は [`ライセンス_License.txt`](ライセンス_License.txt) を参照してください。
 
@@ -156,6 +160,8 @@ Adds suspension motion to how RealTrainMod train bodies are rendered: outward le
 
 See `導入説明_InstallationGuide.txt` for details.
 
+When several train packs bundle this module, v1.1.2 and later automatically use the newest copy among them (the copy that gets loaded must be v1.1.2 or later).
+
 ### Previewer
 
 [**RTMBodyMotion Previewer**](https://github.com/C-TREC/RTMBodyMotionPreviewer) lets you preview the body motion and tune parameters without launching the game, so you no longer have to keep re-entering the game to check each change.
@@ -171,6 +177,6 @@ Download: [latest release](https://github.com/C-TREC/RTMBodyMotionPreviewer/rele
 
 Free to use, modify and redistribute, including bundling with your own vehicle pack. Any vehicle that uses this module (including modified versions) must state in its readme:
 
-> Body motion: uses the body-motion JS (RTMBodyMotion v1.1.1) made by C-TREC & 月島重工
+> Body motion: uses the body-motion JS (RTMBodyMotion v1.1.2) made by C-TREC & 月島重工
 
 See [`ライセンス_License.txt`](ライセンス_License.txt) for the full text.

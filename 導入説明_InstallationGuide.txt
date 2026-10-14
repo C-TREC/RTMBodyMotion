@@ -1,6 +1,6 @@
-車輛搖晃 JS 模組 v1.1.1 安裝說明
-車両動揺JSモジュール v1.1.1 導入説明
-Vehicle Body-Motion JS Module v1.1.1 — Installation Guide
+車輛搖晃 JS 模組 v1.1.2 安裝說明
+車両動揺JSモジュール v1.1.2 導入説明
+Vehicle Body-Motion JS Module v1.1.2 — Installation Guide
 
 ======================================================================
 1. 概要 / 概要 / Overview
@@ -271,6 +271,8 @@ Final scale = straight.defaultScale + this value; an unset key counts as 0.
 ・RTM 會把「雙斜線＋include＋空格＋角括號」這段文字當成載入指令展開，連註解裡的也算。
   請勿在任何 JS 檔的註解或字串中寫出這段文字，否則會被誤展開（同一檔案自我引用時會無限遞迴）。
 ・同一個描畫腳本只需 include 一次 RTMBodyMotion.js。
+・多個列車包都附了本模組時，檔案路徑相同，遊戲只會載入其中一份。v1.1.2 起模組會自動找出所有列車包中最新的版本並改用它；
+  但被載入的那份若是 v1.1.1 以前的版本（沒有這項功能），就無法自動切換，請把各列車包的模組都更新到 v1.1.2 以後。
 ・每節車各自計算晃動，同一編組的各車不會同步晃動。
 ・模組會自行匯入需要的 Java 套件；名稱已存在時略過，所以不會覆蓋車輛腳本原有的匯入。
 ・模組使用的全域名稱以 motion、MOTION_、RTMBodyMotion 開頭；請避免在車輛腳本中使用相同名稱。
@@ -279,6 +281,8 @@ Final scale = straight.defaultScale + this value; an unset key counts as 0.
 ・RTMは「スラッシュ2つ＋include＋空白＋山括弧」という文字列を、コメント内であっても読込指示として展開します。
   どのJSファイルでもコメントや文字列にこの文字列を書かないでください。誤って展開されます（自己参照すると無限再帰になります）。
 ・1つの描画スクリプトでRTMBodyMotion.jsをincludeするのは1回だけです。
+・複数の列車パックが本モジュールを同梱していると、パスが同じためゲームはそのうち1つしか読み込みません。v1.1.2以降、モジュールは全列車パック中で最新の版を自動で探してそちらを使います。
+  ただし読み込まれた側がv1.1.1以前（この機能なし）の場合は切り替えられないため、各列車パックのモジュールをv1.1.2以降に更新してください。
 ・車両ごとに動揺を計算するため、同じ編成の各車は同期して揺れません。
 ・モジュールは必要なJavaパッケージを自前で読み込みます。名前が既にある場合は省略するため、車両スクリプト既存の読込を上書きしません。
 ・モジュールのグローバル名はmotion、MOTION_、RTMBodyMotionで始まります。車両スクリプトで同じ名前を使わないでください。
@@ -287,6 +291,8 @@ Final scale = straight.defaultScale + this value; an unset key counts as 0.
 ・RTM expands the text "two slashes + include + space + angle bracket" as a load directive, even inside comments.
   Never write that text in a comment or string in any JS file, or it will be expanded by mistake (a file that references itself recurses forever).
 ・Include RTMBodyMotion.js only once per render script.
+・When several train packs bundle this module they share the same path, so the game loads only one copy. Since v1.1.2 the module finds the newest version among all train packs and uses it automatically;
+  however, if the copy that was loaded is v1.1.1 or earlier (without this feature) it cannot switch, so update the module in every train pack to v1.1.2 or later.
 ・Motion is computed per car, so cars in the same consist do not sway in lockstep.
 ・The module imports the Java packages it needs; names that already exist are skipped, so the vehicle script's own imports are never overridden.
 ・The module's global names start with motion, MOTION_ or RTMBodyMotion; avoid using the same names in the vehicle script.

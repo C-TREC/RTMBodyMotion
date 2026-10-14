@@ -1,5 +1,5 @@
 //=============================================================================
-// RTM 車輛搖晃 JS 模組 v1.1.1 / RTM車両動揺JSモジュール v1.1.1 / RTM VEHICLE BODY-MOTION JS MODULE v1.1.1
+// RTM 車輛搖晃 JS 模組 v1.1.2 / RTM車両動揺JSモジュール v1.1.2 / RTM VEHICLE BODY-MOTION JS MODULE v1.1.2
 //=============================================================================
 // 製作：C-TREC & 月島重工 / 制作：C-TREC & 月島重工 / Made by C-TREC & 月島重工
 // 授權：可自由使用、修改與再發布；使用時須在列車的 readme 中標明「使用了 C-TREC & 月島重工 製作的晃動 JS」。詳見 ライセンス_License.txt。 /
@@ -31,6 +31,41 @@ if (typeof RTMCore === "undefined") { try { importPackage(Packages.jp.ngt.rtm); 
 if (typeof TileEntityLargeRailBase === "undefined" || typeof TileEntityLargeRailSwitchCore === "undefined") { try { importPackage(Packages.jp.ngt.rtm.rail); } catch (e) {} }
 
 //include <scripts/RTMBodyMotionAdapter.js>
+
+// KaizPatchX 偵測到 Angelica 時，會把腳本裡的 GL 呼叫改寫成 Angelica 的 GLStateManager。
+// 有時腳本引擎找不到這個類別，車輛腳本一呼叫就會崩潰；這時改用 Java.type 取得，仍取不到就提供轉回原始 GL 呼叫的替代物件，並寫入記錄檔。 /
+// KaizPatchXはAngelicaを検出すると、スクリプト内のGL呼び出しをAngelicaのGLStateManagerに書き換えます。
+// スクリプトエンジンがこのクラスを見つけられないと車両スクリプトの呼び出しで落ちるため、Java.typeで取得し、それでも取れなければ元のGL呼び出しへ戻す代替オブジェクトを用意してログに記録します。 /
+// When KaizPatchX detects Angelica it rewrites the script's GL calls to Angelica's GLStateManager.
+// If the script engine cannot find that class, the vehicle script crashes on its first call; fetch it with Java.type instead, or, failing that, provide a stand-in that forwards to the plain GL calls and log it.
+(function (global) {
+	try { if (!RTMBodyMotionAdapter.isLegacy1710()) return; } catch (eV) { return; }
+	var resolved = false;
+	try { resolved = typeof GLStateManager !== "undefined" && Java.isType(GLStateManager); } catch (e0) {}
+	if (resolved) return;
+	var note;
+	try {
+		global.GLStateManager = Java.type("com.gtnewhorizons.angelica.glsm.GLStateManager");
+		return;
+	} catch (e1) {
+		var shim = {}, names = ["GL11", "GL12", "GL13", "GL14", "GL15", "GL20", "GL30"];
+		for (var i = 0; i < names.length; ++i) {
+			try {
+				var cls = Packages.org.lwjgl.opengl[names[i]], ms = cls["class"].getMethods();
+				for (var j = 0; j < ms.length; ++j) { var n = String(ms[j].getName()); if (!(n in shim)) shim[n] = cls[n]; }
+			} catch (e2) {}
+		}
+		// Angelica 改寫 OpenGlHelper 呼叫時使用的名稱，對應到正式環境的混淆名稱。 / AngelicaがOpenGlHelper呼び出しの書き換えに使う名前を、本番環境の難読化名に対応させます。 / Names Angelica uses when rewriting OpenGlHelper calls, mapped to the obfuscated production names.
+		try {
+			var h = Packages.net.minecraft.client.renderer.OpenGlHelper;
+			var srg = { tryBlendFuncSeparate: "func_148821_a", setActiveTexture: "func_77473_a", setLightmapTextureCoords: "func_77475_a", isFramebufferEnabled: "func_148822_b" };
+			for (var k in srg) { if (!(k in shim)) { var m = h[srg[k]]; if (m === undefined) m = h[k]; if (m !== undefined) shim[k] = m; } }
+		} catch (e3) {}
+		global.GLStateManager = shim;
+		note = "GLStateManager not found (" + e1 + "); using plain GL calls";
+	}
+	try { java.lang.System.out.println("[BodyMotion] " + note); } catch (e4) {}
+})(this);
 
 //=============================================================================
 // 預設調校值 / 既定の調整値 / DEFAULT TUNING
@@ -1433,12 +1468,13 @@ function motionDrawRollsigns(entity) {
 	var GLH = Packages.jp.ngt.ngtlib.renderer.GLHelper;
 	var tess = Packages.jp.ngt.ngtlib.renderer.NGTTessellator.instance;
 	// 一般 Pass 可能只讓不透明像素通過；畫行先時改回 RTM 畫行先時的 alpha 判定，畫完還原。 / 通常Passは不透明ピクセルのみ通す場合があるため、行先を描く間だけRTMの行先描画時のalpha判定に戻し、描画後に復元します。 / The normal pass may pass only opaque pixels, so use RTM's rollsign alpha test while drawing and restore it afterwards.
-	var alphaFunc = 0, alphaRef = 0.0, light = null;
+	var alphaFunc = 0, alphaRef = 0.0, light = null, saved = null;
 	if (legacy) {
 		alphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
 		alphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
 		GL11.glAlphaFunc(GL11.GL_GREATER, 0.1);
-		light = motionSaveLightmap();
+		light = motionSaveLightmap(entity);
+		saved = motionSaveDrawState();
 	}
 	try {
 		for (var s = 0; s < sets.length; ++s) {
@@ -1480,36 +1516,103 @@ function motionDrawRollsigns(entity) {
 		if (legacy) {
 			GL11.glAlphaFunc(alphaFunc, alphaRef);
 			motionRestoreLightmap(light);
+			motionRestoreDrawState(saved);
 		}
 	}
 }
 
+// 畫行先會改到光照開關、目前顏色與法線；RTM 的 GLHelper.enableLighting() 一律開啟光照，不管原本是否開著。
+// 畫前記下這些狀態，畫完原樣還原，避免之後描畫的材質變暗或變黑。 /
+// 行先の描画で照明のオン／オフ、現在色、法線が変わります。RTMのGLHelper.enableLighting()は元の状態に関係なく照明をオンにします。
+// 描画前にこれらを記録し、描画後にそのまま戻して、後から描く材質が暗くなったり黒くなったりしないようにします。 /
+// Drawing the rollsigns changes the lighting switch, current color and normal; RTM's GLHelper.enableLighting() always turns lighting on regardless of its previous state.
+// Record them before drawing and restore them afterwards so materials drawn later do not turn dark or black.
+function motionSaveDrawState() {
+	var st = { lighting: null, color: null, normal: null };
+	try { st.lighting = !!GL11.glIsEnabled(GL11.GL_LIGHTING); } catch (e1) {}
+	try {
+		var buf = Packages.org.lwjgl.BufferUtils.createFloatBuffer(16);
+		GL11.glGetFloat(GL11.GL_CURRENT_COLOR, buf);
+		st.color = [buf.get(0), buf.get(1), buf.get(2), buf.get(3)];
+		GL11.glGetFloat(GL11.GL_CURRENT_NORMAL, buf);
+		st.normal = [buf.get(0), buf.get(1), buf.get(2)];
+	} catch (e2) {}
+	return st;
+}
+
+function motionRestoreDrawState(st) {
+	if (st == null) return;
+	try {
+		if (st.lighting === true) GL11.glEnable(GL11.GL_LIGHTING);
+		else if (st.lighting === false) GL11.glDisable(GL11.GL_LIGHTING);
+	} catch (e1) {}
+	try { if (st.color != null) GL11.glColor4f(st.color[0], st.color[1], st.color[2], st.color[3]); } catch (e2) {}
+	try { if (st.normal != null) GL11.glNormal3f(st.normal[0], st.normal[1], st.normal[2]); } catch (e3) {}
+}
+
 // 行先自發光時會把光照貼圖座標設成最亮，而 RTM 的 GLHelper.enableLighting() 只重新開啟光照、不會還原亮度；
-// 不還原的話，同一幀之後描畫的材質（例如零件貼圖的冷氣、床下設備）都會變成全亮。 /
+// 不還原的話，同一幀之後描畫的材質（例如零件貼圖的冷氣、床下設備）都會變成全亮。
+// 畫行先前先記下當下實際使用的光照座標，畫完原樣還原。裝了 Angelica 時，GL 狀態由它的 GLStateManager 管理，要從那裡讀。 /
 // 行先の自発光でライトマップ座標を最大にしますが、RTMのGLHelper.enableLighting()は照明を戻すだけで明るさは戻しません。
-// 戻さないと、同じフレームで後から描く材質（部品テクスチャの冷房装置や床下機器など）がすべて全灯状態になります。 /
+// 戻さないと、同じフレームで後から描く材質（部品テクスチャの冷房装置や床下機器など）がすべて全灯状態になります。
+// 行先を描く前に実際に使われているライトマップ座標を記録し、描画後にそのまま戻します。Angelica導入時はGL状態を同MODのGLStateManagerが管理するため、そこから読みます。 /
 // The self-lit rollsign sets the lightmap coordinates to full bright, and RTM's GLHelper.enableLighting() only re-enables lighting without restoring them;
 // left as is, materials drawn later in the same frame (e.g. roof units and underfloor equipment on the parts texture) would render full bright.
-function motionSaveLightmap() {
-	try {
-		var GL13 = Packages.org.lwjgl.opengl.GL13;
-		var buf = Packages.org.lwjgl.BufferUtils.createFloatBuffer(16);
-		var active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		GL13.glActiveTexture(GL13.GL_TEXTURE1);           // Minecraft 的光照貼圖單元 / Minecraftのライトマップユニット / Minecraft's lightmap texture unit.
-		GL11.glGetFloat(GL11.GL_CURRENT_TEXTURE_COORDS, buf);
-		GL13.glActiveTexture(active);
-		return { u: buf.get(0), v: buf.get(1) };
-	} catch (e) {
-		return null;
+// Record the lightmap coordinates actually in use before drawing the rollsigns and restore them afterwards. With Angelica installed, its GLStateManager owns the GL state, so read them from there.
+function motionSaveLightmap(entity) {
+	var readers = [
+		// Angelica 2.2 以降 / Angelica 2.2以降 / Angelica 2.2 and later.
+		function () { var c = Packages.com.gtnewhorizons.angelica.glsm.GLStateManager.ctx(); return [c.lastBrightnessX, c.lastBrightnessY]; },
+		// Angelica 2.1 / Angelica 2.1 / Angelica 2.1.
+		function () { var c = Packages.com.gtnewhorizons.angelica.glsm.hooks.GLSMConfig; return [c.lastBrightnessX, c.lastBrightnessY]; },
+		// Forge 在 OpenGlHelper 記錄的最後設定值 / ForgeがOpenGlHelperに記録する最後の設定値 / The last values Forge records in OpenGlHelper.
+		function () { var h = Packages.net.minecraft.client.renderer.OpenGlHelper; return [h.lastBrightnessX, h.lastBrightnessY]; },
+		// 最後手段：車輛本身的亮度（func_70070_b 為混淆後名稱；1.7.10 需要 partialTick 參數） / 最終手段：車両自身の明るさ（func_70070_bは難読化名、1.7.10は引数partialTickが必要） / Last resort: the vehicle's own brightness (func_70070_b is the obfuscated name; 1.7.10 takes partialTick).
+		function () { return motionUnpackBrightness(motionEntityBrightness(entity)); }
+	];
+	for (var i = 0; i < readers.length; ++i) {
+		try {
+			var v = readers[i]();
+			var x = Number(v[0]), y = Number(v[1]);
+			if (isFinite(x) && isFinite(y)) return { x: x, y: y };
+		} catch (e) {}
 	}
+	return null;
+}
+
+function motionEntityBrightness(entity) {
+	var raw = RTMBodyMotionAdapter.unwrapEntity(entity);
+	var calls = RTMBodyMotionAdapter.isLegacy1710()
+		? [function () { return raw.func_70070_b(1.0); }, function () { return raw.getBrightnessForRender(1.0); }]
+		: [function () { return raw.func_70070_b(); }, function () { return raw.getBrightnessForRender(); }];
+	for (var i = 0; i < calls.length; ++i) {
+		try {
+			var v = Number(calls[i]());
+			if (isFinite(v)) return v;
+		} catch (e) {}
+	}
+	return NaN;
+}
+
+function motionUnpackBrightness(packed) {
+	return [packed & 0xFFFF, (packed >> 16) & 0xFFFF];
 }
 
 function motionRestoreLightmap(light) {
 	if (light == null) return;
-	try {
-		var GL13 = Packages.org.lwjgl.opengl.GL13;
-		GL13.glMultiTexCoord2f(GL13.GL_TEXTURE1, light.u, light.v);
-	} catch (e) {}
+	// 經 OpenGlHelper 設定，Forge 記錄值與 Angelica 的狀態都會一起更新。 / OpenGlHelper経由で設定し、Forgeの記録値とAngelicaの状態も一緒に更新します。 / Set through OpenGlHelper so Forge's record and Angelica's state stay in sync.
+	var h = Packages.net.minecraft.client.renderer.OpenGlHelper;
+	var setters = [
+		function () { h.func_77475_a(h.field_77476_b, light.x, light.y); },
+		function () { h.setLightmapTextureCoords(h.lightmapTexUnit, light.x, light.y); },
+		function () { Packages.jp.ngt.ngtlib.renderer.GLHelper.setBrightness((Math.round(light.y) << 16) | Math.round(light.x)); }
+	];
+	for (var i = 0; i < setters.length; ++i) {
+		try {
+			setters[i]();
+			return;
+		} catch (e) {}
+	}
 }
 
 //=============================================================================
@@ -1571,7 +1674,7 @@ var MotionModules = {
 //=============================================================================
 var RTMBodyMotion = {
 	// 模組版本 / モジュールのバージョン / Module version.
-	version: "1.1.1",
+	version: "1.1.2",
 	// 在 glPushMatrix() 之後、描畫車體零件之前呼叫；轉向架由 RTM 另外描畫，不受影響。 / glPushMatrix()の後、車体部品を描画する前に呼びます。台車はRTMが別に描画するため影響しません。 / Call after glPushMatrix() and before rendering body parts; bogies are rendered separately by RTM and are unaffected.
 	applyPose: function (entity, partialTick) { motionApplyPose(entity, partialTick); },
 	// 在 applyPose 之後、glPopMatrix() 之前呼叫：由模組在晃動姿態裡畫車輛 JSON 的行先（rollsigns，RTMU 另含種別幕），並讓 RTM 不再畫原本不晃的那份。 /
@@ -1602,3 +1705,149 @@ var RTMBodyMotion = {
 	getConfig: function () { motionEnsureConfig(); return motionConfig; },
 	modules: MotionModules
 };
+
+//=============================================================================
+// 版本判斷：改用所有列車包中最新的模組 / バージョン判定：全列車パック中で最新のモジュールを使う / VERSION CHECK: USE THE NEWEST MODULE AMONG ALL TRAIN PACKS
+//=============================================================================
+// 多個列車包都附了本模組時檔案路徑相同，遊戲只會載入其中一份，不一定是最新的。
+// 這裡找出所有列車包裡的本模組與平台適配器，比較版本號；有更新的版本就改載入那一份。沒有版本號的一律視為最舊。
+// 只有被載入的這份含有這段程式（v1.1.2 起）才會生效。 /
+// 複数の列車パックが本モジュールを同梱していると、パスが同じためゲームはそのうち1つしか読み込まず、最新とは限りません。
+// ここで全列車パックの本モジュールとプラットフォームアダプターを探してバージョンを比べ、より新しい版があればそちらを読み込み直します。バージョン表記の無いものは最も古いとみなします。
+// 読み込まれた側がこの処理を含む場合（v1.1.2以降）のみ有効です。 /
+// When several train packs bundle this module they share the same path, so the game loads only one of them, not necessarily the newest.
+// Here every copy of this module and its platform adapter is found and versions are compared; if a newer one exists it is loaded instead. Copies without a version count as the oldest.
+// This works only when the copy that was loaded contains this code (v1.1.2 and later).
+(function (global) {
+	if (typeof Java === "undefined" || typeof Packages === "undefined") return;
+	var MODULE_PATH = "scripts/RTMBodyMotion.js", ADAPTER_PATH = "scripts/RTMBodyMotionAdapter.js";
+	var CACHE_KEY = "RTMBodyMotion.newestModule";
+
+	function parts(v) { var a = String(v).split("."); for (var i = 0; i < a.length; ++i) a[i] = parseInt(a[i], 10) || 0; return a; }
+	function compare(a, b) {
+		var x = parts(a), y = parts(b);
+		for (var i = 0; i < Math.max(x.length, y.length); ++i) { var d = (x[i] || 0) - (y[i] || 0); if (d != 0) return d; }
+		return 0;
+	}
+	function moduleVersion(text) { var m = /version:\s*"(\d+(?:\.\d+)*)"/.exec(text); return m ? m[1] : "0"; }
+	function headerVersion(text) { var m = /\bv(\d+(?:\.\d+)*)/.exec(String(text).substring(0, 400)); return m ? m[1] : "0"; }
+	function call(target, names, args) {
+		for (var i = 0; i < names.length; ++i) {
+			// Java 方法不支援 apply，依參數數量直接呼叫 / Javaメソッドはapply非対応のため引数の数で直接呼ぶ / Java methods do not support apply, so call directly by argument count.
+			try {
+				var n = names[i];
+				if (!args || args.length == 0) return target[n]();
+				if (args.length == 1) return target[n](args[0]);
+			} catch (e) {}
+		}
+		return null;
+	}
+	function readStream(stream) {
+		try {
+			var out = new java.io.ByteArrayOutputStream();
+			var buf = Java.to(new Array(8192), "byte[]"), n;
+			while ((n = stream.read(buf)) > 0) out.write(buf, 0, n);
+			return String(new java.lang.String(out.toByteArray(), "UTF-8"));
+		} finally {
+			try { stream.close(); } catch (e) {}
+		}
+	}
+
+	// 讀出所有列車包裡的同一路徑檔案 / 全列車パックから同じパスのファイルを読み出す / Read the file at one path from every train pack.
+	function readCopies(path) {
+		var out = [];
+		function add(text) { if (text && text.length > 0) out.push(String(text)); }
+		if (RTMBodyMotionAdapter.isRTMU121()) {
+			// RTMU：自行搜尋列車包資料夾裡的壓縮檔與資料夾 / RTMU：列車パックのフォルダー内のzipとフォルダーを自分で探す / RTMU: search the archives and folders in the train-pack directories.
+			try {
+				var dirs = Java.type("jp.ngt.ngtlib.io.NGTFileLoader").getModsDir();
+				for (var d = 0; d < dirs.size(); ++d) {
+					var files = dirs.get(d).listFiles();
+					if (files == null) continue;
+					for (var f = 0; f < files.length; ++f) {
+						var file = files[f], name = String(file.getName()).toLowerCase();
+						try {
+							if (file.isDirectory()) {
+								var plain = new java.io.File(file, "assets/minecraft/" + path);
+								if (plain.isFile()) add(readStream(new java.io.FileInputStream(plain)));
+							} else if (/\.(zip|jar)$/.test(name)) {
+								var zip = new java.util.zip.ZipFile(file);
+								try {
+									var entry = zip.getEntry("assets/minecraft/" + path);
+									if (entry != null) add(readStream(zip.getInputStream(entry)));
+								} finally { zip.close(); }
+							}
+						} catch (e1) {}
+					}
+				}
+			} catch (e2) {}
+			return out;
+		}
+		// 1.7.10／1.12.2：資源管理器與類別載入器各找一次 / 1.7.10／1.12.2：リソースマネージャーとクラスローダーの両方から探す / 1.7.10 / 1.12.2: look in both the resource manager and the class loader.
+		try {
+			var mc = call(Packages.net.minecraft.client.Minecraft, ["func_71410_x", "getMinecraft"]);
+			var rm = call(mc, ["func_110442_L", "getResourceManager"]);
+			var list = call(rm, ["func_135056_b", "getAllResources"], [new Packages.net.minecraft.util.ResourceLocation("minecraft", path)]);
+			for (var i = 0; list != null && i < list.size(); ++i) {
+				try { add(readStream(call(list.get(i), ["func_110527_b", "getInputStream"]))); } catch (e3) {}
+			}
+		} catch (e4) {}
+		try {
+			var loader = Packages.net.minecraft.launchwrapper.Launch.classLoader;
+			var urls = loader.getResources("assets/minecraft/" + path);
+			while (urls.hasMoreElements()) {
+				try { add(readStream(urls.nextElement().openStream())); } catch (e5) {}
+			}
+		} catch (e6) {}
+		return out;
+	}
+
+	function pickNewest(copies, versionOf) {
+		var best = null;
+		for (var i = 0; i < copies.length; ++i) {
+			var v = versionOf(copies[i]);
+			if (best == null || compare(v, best.version) > 0) best = { version: v, text: copies[i] };
+		}
+		return best;
+	}
+
+	// 找出最新的模組並換入同版本的適配器；整個遊戲只搜尋一次 / 最新モジュールを探し同じ版のアダプターを差し込む。検索はゲーム中1回のみ / Find the newest module and splice in the matching adapter; searched once per game session.
+	function newestModule() {
+		var props = java.lang.System.getProperties();
+		var cached = props.get(CACHE_KEY);
+		if (cached != null) {
+			var s = String(cached), cut = s.indexOf("\n");
+			return cut < 0 ? null : { version: s.substring(0, cut), text: s.substring(cut + 1) };
+		}
+		var result = null;
+		var mod = pickNewest(readCopies(MODULE_PATH), moduleVersion);
+		if (mod != null) {
+			var adapters = readCopies(ADAPTER_PATH), adapter = null;
+			for (var i = 0; i < adapters.length; ++i) if (compare(headerVersion(adapters[i]), mod.version) == 0) { adapter = adapters[i]; break; }
+			if (adapter == null) { var a = pickNewest(adapters, headerVersion); if (a != null) adapter = a.text; }
+			if (adapter != null) {
+				var includeLine = /^[ \t]*\/\/include[ \t]*<scripts\/RTMBodyMotionAdapter\.js>[ \t]*\r?$/m;
+				result = { version: mod.version, text: mod.text.replace(includeLine, function () { return adapter; }) };
+			}
+		}
+		props.put(CACHE_KEY, result == null ? "" : result.version + "\n" + result.text);
+		return result;
+	}
+
+	try {
+		var current = (typeof RTMBodyMotion !== "undefined" && RTMBodyMotion.version) ? String(RTMBodyMotion.version) : "0";
+		var newest = newestModule();
+		if (newest == null || compare(newest.version, current) <= 0) return;
+		var text = newest.text;
+		// 讓新載入的內容經過與列車腳本相同的平台處理 / 新しく読み込む内容にも列車スクリプトと同じプラットフォーム処理を通す / Run the newly loaded source through the same platform processing as vehicle scripts.
+		if (RTMBodyMotionAdapter.isRTMU121()) {
+			try { text = String(Java.type("com.portofino.realtrainmodunofficial.script.PackScriptSource").prepare(text, MODULE_PATH)); } catch (e7) {}
+		} else {
+			try { text = String(Java.type("jp.kaiz.kaizpatch.compat.AngelicaCompat").transformScript(text)); } catch (e8) {}
+		}
+		load({ name: MODULE_PATH + " (v" + newest.version + ")", script: text });
+		try { java.lang.System.out.println("[BodyMotion] loaded module v" + newest.version + " instead of v" + current + " (newest among installed train packs)"); } catch (e9) {}
+	} catch (e) {
+		try { java.lang.System.out.println("[BodyMotion] version check skipped: " + e); } catch (e10) {}
+	}
+})(this);
