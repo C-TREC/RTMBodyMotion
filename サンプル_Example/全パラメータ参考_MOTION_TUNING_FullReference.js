@@ -134,9 +134,9 @@ var MOTION_TUNING = {
 		// true 時在乘客人數或位置明顯改變時於記錄檔輸出每節車的載重偵測結果，用來確認上下車是否被偵測到。 / trueで乗客数や位置が大きく変わった時、各車の荷重検出結果をログ出力し、乗降が検出されているか確認します。 / When true, log each car's detected load whenever passenger count or position changes noticeably, to confirm boarding/alighting is detected.
 		logLoad: false,
 		// 描畫對照實驗（找出白色細縫的來源用；平常保持 0）。 / 描画対照実験（白い細線の原因調査用；通常は0）。 / Rendering A/B test for locating the thin white seam line; keep 0 normally.
-		// 0＝正常；1＝完全不套用車體晃動；2＝只有平移（不旋轉）；3＝只有旋轉（不平移）；4＝發光 Pass 不使用深度偏移與關閉深度寫入（還原為原作者的設定）。 /
-		// 0＝通常；1＝車体動揺を一切適用しない；2＝平行移動のみ（回転なし）；3＝回転のみ（平行移動なし）；4＝発光Passで深度オフセットと深度書込停止を使わない（原作者の設定に戻す）。 /
-		// 0 = normal; 1 = no body motion at all; 2 = translation only (no rotation); 3 = rotation only (no translation); 4 = emissive pass without polygon offset / depth-write disable (original author's setup).
+		// 0＝正常；1＝完全不套用車體晃動；2＝只有平移（不旋轉）；3＝只有旋轉（不平移）；4＝發光 Pass 不關閉深度寫入（還原為原作者的設定）。 /
+		// 0＝通常；1＝車体動揺を一切適用しない；2＝平行移動のみ（回転なし）；3＝回転のみ（平行移動なし）；4＝発光Passで深度書込を止めない（原作者の設定に戻す）。 /
+		// 0 = normal; 1 = no body motion at all; 2 = translation only (no rotation); 3 = rotation only (no translation); 4 = emissive pass keeps depth writes on (original author's setup).
 		renderTest: 0
 	}
 };

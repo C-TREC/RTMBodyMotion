@@ -1,5 +1,5 @@
 //=============================================================================
-// RTM 車輛搖晃 JS 模組 v1.1.2 / RTM車両動揺JSモジュール v1.1.2 / RTM VEHICLE BODY-MOTION JS MODULE v1.1.2
+// RTM 車輛搖晃 JS 模組 v1.1.3 / RTM車両動揺JSモジュール v1.1.3 / RTM VEHICLE BODY-MOTION JS MODULE v1.1.3
 //=============================================================================
 // 製作：C-TREC & 月島重工 / 制作：C-TREC & 月島重工 / Made by C-TREC & 月島重工
 // 授權：可自由使用、修改與再發布；使用時須在列車的 readme 中標明「使用了 C-TREC & 月島重工 製作的晃動 JS」。詳見 ライセンス_License.txt。 /
@@ -198,9 +198,9 @@ var MOTION_DEFAULT_TUNING = {
 		// true 時在乘客人數或位置明顯改變時於記錄檔輸出每節車的載重偵測結果，用來確認上下車是否被偵測到。 / trueで乗客数や位置が大きく変わった時、各車の荷重検出結果をログ出力し、乗降が検出されているか確認します。 / When true, log each car's detected load whenever passenger count or position changes noticeably, to confirm boarding/alighting is detected.
 		logLoad: false,
 		// 描畫對照實驗（找出白色細縫的來源用；平常保持 0）。 / 描画対照実験（白い細線の原因調査用；通常は0）。 / Rendering A/B test for locating the thin white seam line; keep 0 normally.
-		// 0＝正常；1＝完全不套用車體晃動；2＝只有平移（不旋轉）；3＝只有旋轉（不平移）；4＝發光 Pass 不使用深度偏移與關閉深度寫入（還原為原作者的設定）。 /
-		// 0＝通常；1＝車体動揺を一切適用しない；2＝平行移動のみ（回転なし）；3＝回転のみ（平行移動なし）；4＝発光Passで深度オフセットと深度書込停止を使わない（原作者の設定に戻す）。 /
-		// 0 = normal; 1 = no body motion at all; 2 = translation only (no rotation); 3 = rotation only (no translation); 4 = emissive pass without polygon offset / depth-write disable (original author's setup).
+		// 0＝正常；1＝完全不套用車體晃動；2＝只有平移（不旋轉）；3＝只有旋轉（不平移）；4＝發光 Pass 不關閉深度寫入（還原為原作者的設定）。 /
+		// 0＝通常；1＝車体動揺を一切適用しない；2＝平行移動のみ（回転なし）；3＝回転のみ（平行移動なし）；4＝発光Passで深度書込を止めない（原作者の設定に戻す）。 /
+		// 0 = normal; 1 = no body motion at all; 2 = translation only (no rotation); 3 = rotation only (no translation); 4 = emissive pass keeps depth writes on (original author's setup).
 		renderTest: 0
 	}
 };
@@ -796,7 +796,7 @@ function motionMeasureLoad(entity, x, y, z, yaw) {
 			}
 		}
 		if (motionConfig.debugLogLoad && result.diagnostics.length < 8) {
-			result.diagnostics.push(RTMBodyMotionAdapter.classNameOf(other).replace(/^.*\./, "") + "(" + kind + ")" +
+			result.diagnostics.push((function (n) { return n.substring(n.lastIndexOf(".") + 1); })(String(RTMBodyMotionAdapter.classNameOf(other))) + "(" + kind + ")" +
 				" w=" + hit.width.toFixed(2) + " l=" + hit.length.toFixed(2) + " feet=" + hit.feet.toFixed(2) +
 				(hit.viaSeat ? " via-seat" : "") + " -> " + (hit.ok ? "counted" : "rejected:" + hit.reason));
 		}
@@ -1328,9 +1328,13 @@ function motionGetPose(entity, partialTick) {
 	if (entity == null) return {roll:0.0, sway:0.0, pitch:0.0, shift:0.0, bounce:0.0};
 	var state = motionUpdate(entity);
 	var alpha = motionResolveAlpha(state, RTMBodyMotionAdapter.normalizePartialTick(partialTick));
-	// 普通、透明與發光 Pass 在同一描畫時刻共用姿勢。 / 通常・透明・発光Passは同じ描画時刻の姿勢を共有します。 / Normal, alpha, and emissive passes share one pose at the same render time.
-	if (state.renderPoseTick == state.lastTick &&
-		Math.abs(state.renderPoseAlpha - alpha) < 0.0000001 && state.renderPose) {
+	// 普通、透明與發光 Pass 在同一描畫時刻共用姿勢。時鐘補間時 alpha 隨呼叫時間變動，所以 4 ms 內的呼叫也視為同一幀、沿用同一姿勢，否則各 Pass 的頂點會差一點而互相閃爍。 /
+	// 通常・透明・発光Passは同じ描画時刻の姿勢を共有します。時計補間ではalphaが呼び出し時刻で変わるため、4 ms以内の呼び出しも同一フレームとして同じ姿勢を使います。そうしないとPassごとに頂点がわずかにずれてちらつきます。 /
+	// Normal, alpha, and emissive passes share one pose at the same render time. With clock interpolation alpha changes with call time, so calls within 4 ms also count as one frame and reuse the pose; otherwise the passes' vertices differ slightly and flicker.
+	var now = motionNowNanos();
+	if (state.renderPose && state.renderPoseTick == state.lastTick &&
+		(Math.abs(state.renderPoseAlpha - alpha) < 0.0000001 ||
+		 (motionPartialProbe.useClock && now >= state.renderPoseNanos && now - state.renderPoseNanos < 4000000.0))) {
 		return state.renderPose;
 	}
 	var interpolatedStopPitch = motionHermite(state.prevStopPitch, state.prevStopPitchVelocity,
@@ -1348,6 +1352,7 @@ function motionGetPose(entity, partialTick) {
 	};
 	state.renderPoseTick = state.lastTick;
 	state.renderPoseAlpha = alpha;
+	state.renderPoseNanos = now;
 	state.renderPose = pose;
 	return pose;
 }
@@ -1674,7 +1679,7 @@ var MotionModules = {
 //=============================================================================
 var RTMBodyMotion = {
 	// 模組版本 / モジュールのバージョン / Module version.
-	version: "1.1.2",
+	version: "1.1.3",
 	// 在 glPushMatrix() 之後、描畫車體零件之前呼叫；轉向架由 RTM 另外描畫，不受影響。 / glPushMatrix()の後、車体部品を描画する前に呼びます。台車はRTMが別に描画するため影響しません。 / Call after glPushMatrix() and before rendering body parts; bogies are rendered separately by RTM and are unaffected.
 	applyPose: function (entity, partialTick) { motionApplyPose(entity, partialTick); },
 	// 在 applyPose 之後、glPopMatrix() 之前呼叫：由模組在晃動姿態裡畫車輛 JSON 的行先（rollsigns，RTMU 另含種別幕），並讓 RTM 不再畫原本不晃的那份。 /
@@ -1683,22 +1688,16 @@ var RTMBodyMotion = {
 	renderRollsigns: function (entity, pass) { motionRenderRollsigns(entity, pass); },
 	// 取得目前姿態 {roll, sway, pitch, shift, bounce}（角度為度、位移為公尺）。 / 現在の姿勢{roll, sway, pitch, shift, bounce}（角度は度、変位はm）を取得します。 / Get the current pose {roll, sway, pitch, shift, bounce} (angles in degrees, offsets in metres).
 	getPose: function (entity, partialTick) { return motionGetPose(entity, partialTick); },
-	// 發光 Pass 前後呼叫：深度往前推一點並關閉深度寫入，避免發光貼圖與一般貼圖在同一面競爭深度。 / 発光Passの前後で呼びます。深度をわずかに手前へ寄せ深度書込を止め、発光テクスチャと通常テクスチャの深度競合を防ぎます。 / Call around the emissive pass: nudges depth forward and disables depth writes so emissive and normal textures on the same face do not z-fight.
+	// 發光 Pass 前後呼叫：關閉深度寫入。發光面與一般 Pass 用同一個姿態畫，頂點完全相同，深度測試自然通過，不另外把深度往前推（往前推會讓車內的發光面從車殼透出來）。 / 発光Passの前後で呼びます。深度書込を止めます。発光面は通常Passと同じ姿勢で描くため頂点が完全に一致し深度テストを通るので、深度を手前へ寄せることはしません（寄せると車内の発光面が車体から透けて見えます）。 / Call around the emissive pass: disables depth writes. Emissive faces use the same pose as the normal pass, so their vertices match exactly and pass the depth test; depth is not pulled forward (doing so lets interior emissive faces show through the body shell).
 	beginEmissivePass: function () {
 		motionEnsureConfig();
 		var active = motionTuning.debug.renderTest != 4;
-		if (active) {
-			GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-			GL11.glPolygonOffset(-1.0, -1.0);
-			GL11.glDepthMask(false);
-		}
+		if (active) GL11.glDepthMask(false);
 		return active;
 	},
 	endEmissivePass: function (active) {
 		if (!active) return;
 		GL11.glDepthMask(true);
-		GL11.glPolygonOffset(0.0, 0.0);
-		GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
 	},
 	// 合併後的調校值與內部設定（參考用）。 / マージ後の調整値と内部設定（参照用）。 / Merged tuning and internal config (for reference).
 	getTuning: function () { motionEnsureConfig(); return motionTuning; },
@@ -1729,8 +1728,28 @@ var RTMBodyMotion = {
 		for (var i = 0; i < Math.max(x.length, y.length); ++i) { var d = (x[i] || 0) - (y[i] || 0); if (d != 0) return d; }
 		return 0;
 	}
-	function moduleVersion(text) { var m = /version:\s*"(\d+(?:\.\d+)*)"/.exec(text); return m ? m[1] : "0"; }
-	function headerVersion(text) { var m = /\bv(\d+(?:\.\d+)*)/.exec(String(text).substring(0, 400)); return m ? m[1] : "0"; }
+	// 這段不使用錢字號與反斜線：1.12.2 的 fixRtm／AppleExtended 展開 include 時，會把被載入的內容當成取代字串，這兩個字元會被當成特殊符號而出錯。 /
+	// この部分ではドル記号とバックスラッシュを使いません。1.12.2のfixRtm／AppleExtendedはincludeの展開時に読み込む内容を置換文字列として扱うため、この2文字が特殊記号とみなされて失敗します。 /
+	// This block uses no dollar signs or backslashes: when 1.12.2 fixRtm / AppleExtended expands an include it treats the included text as a replacement string, where those two characters are special and break it.
+	var NL = String.fromCharCode(10), QUOTE = String.fromCharCode(34);
+	function readVersionAt(text, start) {
+		var out = "";
+		for (var i = start; i < text.length; ++i) { var c = text.charAt(i); if ((c >= "0" && c <= "9") || c == ".") out += c; else break; }
+		while (out.length > 0 && out.charAt(out.length - 1) == ".") out = out.substring(0, out.length - 1);
+		return out.length > 0 ? out : "0";
+	}
+	function moduleVersion(text) {
+		var s = String(text), key = "version: " + QUOTE, at = s.indexOf(key);
+		return at < 0 ? "0" : readVersionAt(s, at + key.length);
+	}
+	function headerVersion(text) {
+		var head = String(text).substring(0, 400);
+		for (var i = head.indexOf(" v"); i >= 0; i = head.indexOf(" v", i + 1)) {
+			var c = head.charAt(i + 2);
+			if (c >= "0" && c <= "9") return readVersionAt(head, i + 2);
+		}
+		return "0";
+	}
 	function call(target, names, args) {
 		for (var i = 0; i < names.length; ++i) {
 			// Java 方法不支援 apply，依參數數量直接呼叫 / Javaメソッドはapply非対応のため引数の数で直接呼ぶ / Java methods do not support apply, so call directly by argument count.
@@ -1770,7 +1789,7 @@ var RTMBodyMotion = {
 							if (file.isDirectory()) {
 								var plain = new java.io.File(file, "assets/minecraft/" + path);
 								if (plain.isFile()) add(readStream(new java.io.FileInputStream(plain)));
-							} else if (/\.(zip|jar)$/.test(name)) {
+							} else if (name.slice(-4) == ".zip" || name.slice(-4) == ".jar") {
 								var zip = new java.util.zip.ZipFile(file);
 								try {
 									var entry = zip.getEntry("assets/minecraft/" + path);
@@ -1816,7 +1835,7 @@ var RTMBodyMotion = {
 		var props = java.lang.System.getProperties();
 		var cached = props.get(CACHE_KEY);
 		if (cached != null) {
-			var s = String(cached), cut = s.indexOf("\n");
+			var s = String(cached), cut = s.indexOf(NL);
 			return cut < 0 ? null : { version: s.substring(0, cut), text: s.substring(cut + 1) };
 		}
 		var result = null;
@@ -1826,11 +1845,17 @@ var RTMBodyMotion = {
 			for (var i = 0; i < adapters.length; ++i) if (compare(headerVersion(adapters[i]), mod.version) == 0) { adapter = adapters[i]; break; }
 			if (adapter == null) { var a = pickNewest(adapters, headerVersion); if (a != null) adapter = a.text; }
 			if (adapter != null) {
-				var includeLine = /^[ \t]*\/\/include[ \t]*<scripts\/RTMBodyMotionAdapter\.js>[ \t]*\r?$/m;
-				result = { version: mod.version, text: mod.text.replace(includeLine, function () { return adapter; }) };
+				// include 指令的文字刻意拆開寫，避免 RTM 把這行本身當成載入指令展開。 / include指示の文字列はわざと分けて書き、RTMがこの行自体を読込指示として展開しないようにします。 / The include directive text is split on purpose so RTM does not expand this line itself as a load directive.
+				var directive = "/" + "/include <scripts/RTMBodyMotionAdapter.js>";
+				var text = mod.text, at = text.indexOf(directive);
+				if (at >= 0) {
+					var lineStart = text.lastIndexOf(NL, at) + 1, lineEnd = text.indexOf(NL, at);
+					if (lineEnd < 0) lineEnd = text.length;
+					result = { version: mod.version, text: text.substring(0, lineStart) + adapter + NL + text.substring(lineEnd) };
+				}
 			}
 		}
-		props.put(CACHE_KEY, result == null ? "" : result.version + "\n" + result.text);
+		props.put(CACHE_KEY, result == null ? "" : result.version + NL + result.text);
 		return result;
 	}
 

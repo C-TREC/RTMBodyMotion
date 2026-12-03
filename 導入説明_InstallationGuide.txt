@@ -1,6 +1,6 @@
-車輛搖晃 JS 模組 v1.1.2 安裝說明
-車両動揺JSモジュール v1.1.2 導入説明
-Vehicle Body-Motion JS Module v1.1.2 — Installation Guide
+車輛搖晃 JS 模組 v1.1.3 安裝說明
+車両動揺JSモジュール v1.1.3 導入説明
+Vehicle Body-Motion JS Module v1.1.3 — Installation Guide
 
 ======================================================================
 1. 概要 / 概要 / Overview

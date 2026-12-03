@@ -1,7 +1,7 @@
-# RTMBodyMotion v1.1.2
+# RTMBodyMotion v1.1.3
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.12.2-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.12.2--14.23.5.2855-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-2.4.24-007ec6)<br>
-![Minecraft](https://img.shields.io/badge/Minecraft-1.7.10-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.7.10-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-KaizPatchX-007ec6)<br>
+![Minecraft](https://img.shields.io/badge/Minecraft-1.7.10-44cc11) ![Forge](https://img.shields.io/badge/Forge-1.7.10-e0712b) ![RealTrainMod](https://img.shields.io/badge/RealTrainMod-KaizPatchX%201.10.4-007ec6)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-44cc11) ![Loader](https://img.shields.io/badge/NeoForge%20%2F%20Fabric-1.21.1-e0712b) ![RTMU](https://img.shields.io/badge/RTMU-1.0.19-007ec6)
 
 RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-motion JS module for RealTrainMod
@@ -21,7 +21,7 @@ RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-mot
 | Minecraft | 模組載入器 | RTM |
 |---|---|---|
 | 1.12.2 | Forge 1.12.2-14.23.5.2855 | RealTrainMod 2.4.24 |
-| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX |
+| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX 1.10.4 |
 | 1.21.1 | NeoForge／Fabric | RTMU 1.0.19 |
 
 版本差異由 `RTMBodyMotionAdapter.js` 自動判斷處理。RTMU 1.21.1 已在遊戲內實測通過；更舊的 RTMU（例如 1.0.4）沒有實體查詢 API，乘客載重效果會自動停用，其他晃動不受影響。
@@ -63,7 +63,7 @@ RTM 車輛搖晃 JS 模組 / RTM車両動揺JSモジュール / Vehicle body-mot
 
 可自由使用、修改與再發布（包含放入自己的列車包）。使用本模組（含修改版）的列車，須在該列車的 readme 標明：
 
-> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1.2）
+> 車體晃動：使用了 C-TREC & 月島重工 製作的晃動 JS（RTMBodyMotion v1.1.3）
 
 全文見 [`ライセンス_License.txt`](ライセンス_License.txt)。
 
@@ -78,7 +78,7 @@ RealTrainModの車両の車体描画にサスペンションの揺れを加え�
 | Minecraft | MODローダー | RTM |
 |---|---|---|
 | 1.12.2 | Forge 1.12.2-14.23.5.2855 | RealTrainMod 2.4.24 |
-| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX |
+| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX 1.10.4 |
 | 1.21.1 | NeoForge／Fabric | RTMU 1.0.19 |
 
 バージョン差は `RTMBodyMotionAdapter.js` が自動で判別して吸収します。RTMU 1.21.1 はゲーム内での実機テストに合格しています。古いRTMU（1.0.4など）はエンティティ取得APIがないため乗客荷重効果のみ自動で無効になり、他の揺れには影響しません。
@@ -120,7 +120,7 @@ RealTrainModの車両の車体描画にサスペンションの揺れを加え�
 
 自由に使用・改変・再配布できます（自作の車両パックへの同梱を含む）。本モジュール（改変版を含む）を使用する車両は、readmeに次のように明記してください。
 
-> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1.2）を使用
+> 車体動揺：C-TREC & 月島重工 制作の動揺JS（RTMBodyMotion v1.1.3）を使用
 
 全文は [`ライセンス_License.txt`](ライセンス_License.txt) を参照してください。
 
@@ -135,7 +135,7 @@ Adds suspension motion to how RealTrainMod train bodies are rendered: outward le
 | Minecraft | Mod loader | RTM |
 |---|---|---|
 | 1.12.2 | Forge 1.12.2-14.23.5.2855 | RealTrainMod 2.4.24 |
-| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX |
+| 1.7.10 | Forge 1.7.10 | RealTrainMod KaizPatchX 1.10.4 |
 | 1.21.1 | NeoForge / Fabric | RTMU 1.0.19 |
 
 `RTMBodyMotionAdapter.js` detects the platform and absorbs the differences automatically. RTMU 1.21.1 has passed in-game testing. Older RTMU builds (e.g. 1.0.4) lack the entity-query API, so only the passenger-load effect is disabled there; all other motion still works.
@@ -177,6 +177,6 @@ Download: [latest release](https://github.com/C-TREC/RTMBodyMotionPreviewer/rele
 
 Free to use, modify and redistribute, including bundling with your own vehicle pack. Any vehicle that uses this module (including modified versions) must state in its readme:
 
-> Body motion: uses the body-motion JS (RTMBodyMotion v1.1.2) made by C-TREC & 月島重工
+> Body motion: uses the body-motion JS (RTMBodyMotion v1.1.3) made by C-TREC & 月島重工
 
 See [`ライセンス_License.txt`](ライセンス_License.txt) for the full text.
